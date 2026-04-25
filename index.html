@@ -4,6 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FlowSim — Screen Flow Simulator</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCv_KDV9sDiAZKH04TSGPyyDYJV3mTnctQ",
+    authDomain: "kyc-mockup.firebaseapp.com",
+    databaseURL: "https://kyc-mockup-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "kyc-mockup",
+    storageBucket: "kyc-mockup.firebasestorage.app",
+    messagingSenderId: "1006673820289",
+    appId: "1:1006673820289:web:65ce9573368ff3b3ab6b80"
+  };
+  const fbApp = firebase.initializeApp(firebaseConfig);
+  const fbDb = firebase.database();
+</script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 
@@ -1230,10 +1245,38 @@ function simFireEvent(eventType, extra = {}) {
   simState.events.unshift(event);
   document.getElementById('simEventCount').textContent = simState.events.length;
 
+  // ──── ALWAYS push to Firebase (so Webapp 2 sees it) ────
+  const fbEventRef = fbDb.ref('live_events/' + simState.sessionId).push();
+  fbEventRef.set({
+    ...payload,
+    _firebase_ts: firebase.database.ServerValue.TIMESTAMP,
+    _event_id: fbEventRef.key
+  }).then(() => {
+    console.log('✓ Firebase: event pushed');
+  }).catch(err => {
+    console.warn('✕ Firebase push failed:', err);
+  });
+
+  // Also update the current session state in Firebase
+  fbDb.ref('sessions/' + simState.sessionId).set({
+    session_id: simState.sessionId,
+    project_name: activeProject.name,
+    customer_id: activeProject.id,
+    customer_phone: activeProject.phone,
+    current_screen_id: s.id,
+    current_screen_name: s.name,
+    current_screen_index: activeProject.screens.indexOf(s),
+    total_screens: activeProject.screens.length,
+    last_event_type: eventType,
+    last_updated: firebase.database.ServerValue.TIMESTAMP,
+    active: true
+  });
+
+  // ──── Mock or Live webhook ────
   if (simState.mode === 'mock') {
     setTimeout(() => {
       event.status = 'ok';
-      event.response = { success:true, message:`Received: ${eventType}`, active_tile:s.id, prompt_updated:true };
+      event.response = { success:true, message:`Received: ${eventType}`, active_tile:s.id, prompt_updated:true, firebase:'pushed' };
       renderSimEvents();
     }, 120 + Math.random() * 150);
   } else if (endpoint) {
@@ -1252,7 +1295,7 @@ function simFireEvent(eventType, extra = {}) {
     });
   } else {
     event.status = 'err';
-    event.response = { error: 'No webhook URL configured' };
+    event.response = { error: 'No webhook URL configured (events still pushed to Firebase)' };
   }
 
   renderSimEvents();
