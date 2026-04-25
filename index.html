@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlowSim — Screen Flow Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #08090d;
+    --bg-warm: #0c0d12;
+    --surface: #12141c;
+    --surface-2: #1a1d28;
+    --surface-3: #222534;
+    --border: #2a2e3e;
+    --border-hover: #3d4258;
+    --text: #e8eaf0;
+    --text-secondary: #a0a6b8;
+    --text-dim: #5c6278;
+    --accent: #6366f1;
+    --accent-hover: #818cf8;
+    --accent-soft: rgba(99,102,241,0.12);
+    --accent-glow: rgba(99,102,241,0.25);
+    --green: #34d399;
+    --green-soft: rgba(52,211,153,0.12);
+    --orange: #fb923c;
+    --orange-soft: rgba(251,146,60,0.12);
+    --red: #f87171;
+    --red-soft: rgba(248,113,113,0.12);
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34,211,238,0.12);
+    --radius: 10px;
+    --radius-sm: 6px;
+    --radius-lg: 14px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.25);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Outfit',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+  /* ─── UTILITY ─── */
+  .hidden { display:none!important; }
+  .flex { display:flex; }
+  .flex-col { flex-direction:column; }
+  .items-center { align-items:center; }
+  .justify-between { justify-content:space-between; }
+  .gap-8 { gap:8px; }
+  .gap-12 { gap:12px; }
+  .gap-16 { gap:16px; }
+  .gap-20 { gap:20px; }
+  .flex-1 { flex:1; }
+  .w-full { width:100%; }
+  .text-center { text-align:center; }
+  .overflow-auto { overflow-y:auto; }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    padding:9px 18px; border-radius:var(--radius-sm); border:1px solid var(--border);
+    background:var(--surface-2); color:var(--text); font:500 13px 'Outfit',sans-serif;
+    cursor:pointer; transition:all .15s; display:inline-flex; align-items:center; gap:6px;
+  }
+  .btn:hover { border-color:var(--border-hover); background:var(--surface-3); }
+  .btn-primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn-primary:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
+  .btn-sm { padding:6px 12px; font-size:12px; }
+  .btn-danger { color:var(--red); }
+  .btn-danger:hover { border-color:var(--red); background:var(--red-soft); }
+  .btn-success { background:var(--green); border-color:var(--green); color:#000; font-weight:600; }
+  .btn-success:hover { background:#4ade80; }
+  .btn-ghost { border-color:transparent; background:transparent; }
+  .btn-ghost:hover { background:var(--surface-2); }
+  .btn:disabled { opacity:.35; cursor:not-allowed; }
+
+  /* ─── INPUTS ─── */
+  .input, .textarea, .select {
+    padding:9px 13px; border-radius:var(--radius-sm); border:1px solid var(--border);
+    background:var(--bg); color:var(--text); font:400 13px 'Outfit',sans-serif;
+    outline:none; transition:border-color .2s; width:100%;
+  }
+  .input:focus, .textarea:focus, .select:focus { border-color:var(--accent); }
+  .textarea { resize:vertical; min-height:60px; }
+  .label { font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px; text-transform:uppercase; letter-spacing:.5px; }
+
+  /* ─── TAGS ─── */
+  .tag { padding:3px 10px; border-radius:20px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .tag-bridge { background:var(--orange-soft); color:var(--orange); }
+  .tag-normal { background:var(--cyan-soft); color:var(--cyan); }
+
+  /* ─── APP SHELL ─── */
+  .app-header {
+    background:var(--surface); border-bottom:1px solid var(--border);
+    padding:12px 24px; display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:100;
+  }
+  .app-logo { display:flex; align-items:center; gap:10px; }
+  .app-logo-mark {
+    width:32px; height:32px; border-radius:8px;
+    background:linear-gradient(135deg,var(--accent),var(--cyan));
+    display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:13px; color:#fff;
+  }
+  .app-logo-text { font-size:15px; font-weight:700; letter-spacing:-.3px; }
+  .app-logo-sub { font-size:11px; color:var(--text-dim); font-weight:400; }
+
+  .breadcrumb { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-dim); }
+  .breadcrumb a { color:var(--text-secondary); text-decoration:none; cursor:pointer; }
+  .breadcrumb a:hover { color:var(--text); }
+  .breadcrumb .sep { color:var(--text-dim); }
+  .breadcrumb .current { color:var(--text); font-weight:600; }
+
+  /* ─── PAGE: PROJECT LIST ─── */
+  .page { min-height:calc(100vh - 57px); }
+
+  .project-list-page {
+    max-width:800px; margin:0 auto; padding:48px 24px;
+  }
+  .page-title { font-size:28px; font-weight:800; letter-spacing:-.5px; margin-bottom:4px; }
+  .page-desc { font-size:14px; color:var(--text-secondary); margin-bottom:32px; }
+
+  .project-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg);
+    padding:20px; cursor:pointer; transition:all .2s; margin-bottom:12px;
+  }
+  .project-card:hover { border-color:var(--accent); transform:translateY(-1px); box-shadow:var(--shadow); }
+  .project-card-title { font-size:16px; font-weight:700; margin-bottom:4px; }
+  .project-card-meta { font-size:12px; color:var(--text-dim); display:flex; gap:16px; }
+  .project-card-meta span { display:flex; align-items:center; gap:4px; }
+
+  .empty-state {
+    text-align:center; padding:60px 20px; color:var(--text-dim);
+  }
+  .empty-state-icon { font-size:48px; margin-bottom:12px; opacity:.5; }
+  .empty-state-text { font-size:14px; margin-bottom:20px; }
+
+  /* ─── CREATE PROJECT MODAL ─── */
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(4px);
+    z-index:200; display:flex; align-items:center; justify-content:center; padding:20px;
+  }
+  .modal {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg);
+    padding:28px; width:100%; max-width:480px; box-shadow:var(--shadow);
+  }
+  .modal-title { font-size:18px; font-weight:700; margin-bottom:20px; }
+
+  /* ─── PAGE: FLOW BUILDER ─── */
+  .builder-layout {
+    display:grid; grid-template-columns:340px 1fr; height:calc(100vh - 57px);
+  }
+  .builder-sidebar {
+    border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; background:var(--surface);
+  }
+  .builder-sidebar-header {
+    padding:16px 18px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .builder-sidebar-title { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--text-secondary); }
+
+  .screen-list { flex:1; overflow-y:auto; padding:8px; }
+
+  .screen-item {
+    background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius);
+    padding:12px 14px; margin-bottom:6px; cursor:pointer; transition:all .15s;
+    position:relative;
+  }
+  .screen-item:hover { border-color:var(--border-hover); }
+  .screen-item.active { border-color:var(--accent); background:var(--accent-soft); }
+  .screen-item.bridge { border-left:3px solid var(--orange); }
+
+  .screen-item-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+  .screen-item-name { font-size:13px; font-weight:600; }
+  .screen-item-id { font-size:10px; font-family:'JetBrains Mono',monospace; color:var(--text-dim); }
+  .screen-item-order { font-size:10px; color:var(--text-dim); position:absolute; top:4px; right:8px; }
+
+  .screen-item-branches { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; }
+  .branch-pill {
+    padding:2px 8px; border-radius:12px; font-size:10px; font-weight:600;
+    background:var(--orange-soft); color:var(--orange);
+  }
+
+  .screen-item-img-indicator {
+    width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:4px;
+  }
+  .screen-item-img-indicator.has-img { background:var(--green); }
+  .screen-item-img-indicator.no-img { background:var(--red); opacity:.5; }
+
+  /* ─── BUILDER MAIN AREA ─── */
+  .builder-main { display:flex; flex-direction:column; overflow:hidden; }
+
+  .builder-tabs {
+    display:flex; border-bottom:1px solid var(--border); background:var(--surface);
+  }
+  .builder-tab {
+    padding:12px 20px; font:600 12px 'Outfit',sans-serif; color:var(--text-dim);
+    border:none; background:none; cursor:pointer; border-bottom:2px solid transparent;
+    text-transform:uppercase; letter-spacing:.5px; transition:all .2s;
+  }
+  .builder-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .builder-tab:hover { color:var(--text-secondary); }
+
+  .builder-content { flex:1; overflow-y:auto; padding:24px; }
+
+  /* ─── SCREEN EDITOR ─── */
+  .editor-section {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg);
+    padding:20px; margin-bottom:16px;
+  }
+  .editor-section-title { font-size:14px; font-weight:700; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+  .editor-row { display:flex; gap:12px; margin-bottom:12px; }
+  .editor-field { flex:1; display:flex; flex-direction:column; gap:4px; }
+
+  /* Image upload */
+  .img-upload-zone {
+    border:2px dashed var(--border); border-radius:var(--radius);
+    padding:30px 20px; text-align:center; cursor:pointer; transition:all .2s;
+    position:relative; overflow:hidden; min-height:180px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  }
+  .img-upload-zone:hover { border-color:var(--accent); background:var(--accent-soft); }
+  .img-upload-zone.has-image { border-style:solid; padding:0; }
+  .img-upload-zone img { width:100%; height:100%; object-fit:contain; max-height:320px; }
+  .img-upload-icon { font-size:28px; opacity:.5; }
+  .img-upload-text { font-size:12px; color:var(--text-dim); }
+  .img-upload-remove {
+    position:absolute; top:8px; right:8px; width:28px; height:28px; border-radius:50%;
+    background:rgba(0,0,0,.7); color:#fff; border:none; cursor:pointer;
+    font-size:14px; display:flex; align-items:center; justify-content:center;
+  }
+  .img-upload-input { display:none; }
+
+  /* Branch editor */
+  .branch-row {
+    display:flex; align-items:center; gap:8px; margin-bottom:8px;
+    padding:10px 12px; background:var(--bg); border-radius:var(--radius-sm); border:1px solid var(--border);
+  }
+  .branch-color {
+    width:12px; height:12px; border-radius:50%; flex-shrink:0;
+  }
+  .branch-screens-list { margin-top:8px; padding-left:24px; }
+  .branch-screen-item {
+    padding:6px 10px; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:var(--radius-sm); margin-bottom:4px; font-size:12px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+
+  /* ─── FLOW VISUALIZATION ─── */
+  .flow-viz {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg);
+    padding:24px; min-height:300px; overflow-x:auto;
+  }
+  .flow-node {
+    display:inline-flex; align-items:center; gap:4px; padding:8px 14px;
+    background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius);
+    font-size:12px; font-weight:600; white-space:nowrap; transition:all .15s;
+  }
+  .flow-node.bridge-node { border-color:var(--orange); background:var(--orange-soft); }
+  .flow-node.active-node { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 12px var(--accent-glow); }
+  .flow-arrow { color:var(--text-dim); font-size:16px; margin:0 4px; }
+  .flow-branch-container { display:flex; flex-direction:column; gap:6px; margin:0 4px; }
+  .flow-branch-row { display:flex; align-items:center; gap:4px; }
+  .flow-branch-label { font-size:10px; color:var(--orange); font-weight:600; min-width:40px; }
+
+  /* ─── SIMULATOR ─── */
+  .sim-layout { display:grid; grid-template-columns:400px 1fr; height:calc(100vh - 57px); }
+
+  .sim-phone-panel {
+    border-right:1px solid var(--border); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; padding:24px; background:var(--bg-warm);
+  }
+
+  .sim-phone {
+    width:320px; background:var(--surface); border:2px solid var(--border);
+    border-radius:32px; overflow:hidden; box-shadow:0 24px 80px rgba(0,0,0,.4);
+  }
+  .sim-phone-notch {
+    background:#000; padding:6px 0; display:flex; justify-content:center;
+  }
+  .sim-phone-notch-inner {
+    width:80px; height:5px; background:#222; border-radius:10px;
+  }
+  .sim-phone-header {
+    background:var(--accent); padding:12px 16px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .sim-phone-back { color:#fff; font-size:20px; cursor:pointer; opacity:.8; }
+  .sim-phone-title { color:#fff; font-size:14px; font-weight:600; }
+
+  .sim-phone-body {
+    min-height:380px; max-height:380px; overflow-y:auto;
+    background:#f5f6f8; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:16px;
+  }
+  .sim-phone-body img {
+    width:100%; height:auto; max-height:340px; object-fit:contain; border-radius:8px;
+  }
+  .sim-no-image {
+    text-align:center; color:#9ca3af; font-size:13px;
+  }
+  .sim-no-image-icon { font-size:40px; margin-bottom:8px; opacity:.4; }
+  .sim-screen-name-overlay {
+    background:rgba(0,0,0,.06); padding:8px 14px; border-radius:8px;
+    font-size:12px; color:#6b7280; font-weight:600; margin-top:8px; width:100%; text-align:center;
+  }
+
+  .sim-phone-actions { padding:12px 16px 20px; background:#f5f6f8; border-top:1px solid #e5e7eb; }
+  .sim-action-btn {
+    width:100%; padding:12px; border:none; border-radius:10px; font:600 13px 'Outfit',sans-serif;
+    cursor:pointer; transition:all .15s; margin-bottom:6px;
+  }
+  .sim-action-btn.next { background:var(--accent); color:#fff; }
+  .sim-action-btn.next:hover { background:var(--accent-hover); }
+  .sim-action-btn.bridge-opt {
+    background:#fff; border:1.5px solid #d1d5db; color:#374151;
+  }
+  .sim-action-btn.bridge-opt:hover { border-color:var(--accent); color:var(--accent); }
+  .sim-action-btn.help {
+    background:#fff; border:1.5px solid #fbbf24; color:#d97706;
+  }
+  .sim-action-btn.help:hover { background:#fffbeb; }
+  .sim-action-btn.complete { background:var(--green); color:#000; font-weight:700; }
+
+  .sim-controls-bar {
+    padding:12px 18px; display:flex; gap:6px; flex-wrap:wrap; justify-content:center;
+  }
+
+  /* ─── EVENT LOG PANEL ─── */
+  .event-panel { display:flex; flex-direction:column; overflow:hidden; }
+  .event-panel-header {
+    padding:14px 18px; background:var(--surface); border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .event-panel-title { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--text-secondary); }
+
+  .event-config-bar {
+    padding:10px 18px; background:var(--surface); border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  }
+  .event-config-bar .label { margin-bottom:0; }
+
+  .event-tabs { display:flex; border-bottom:1px solid var(--border); background:var(--surface); }
+  .event-tab {
+    padding:10px 18px; font:600 11px 'Outfit',sans-serif; color:var(--text-dim);
+    border:none; background:none; cursor:pointer; border-bottom:2px solid transparent;
+    text-transform:uppercase; letter-spacing:.5px; transition:all .2s;
+  }
+  .event-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+  .event-list { flex:1; overflow-y:auto; padding:10px; display:flex; flex-direction:column; gap:6px; }
+
+  .event-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    overflow:hidden; animation:fadeSlide .2s ease;
+  }
+  @keyframes fadeSlide { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+
+  .event-card-head {
+    padding:8px 12px; display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--border);
+  }
+  .event-card-head-left { display:flex; align-items:center; gap:8px; }
+  .event-dot { width:7px; height:7px; border-radius:50%; }
+  .event-dot.ok { background:var(--green); }
+  .event-dot.err { background:var(--red); }
+  .event-dot.pending { background:var(--orange); }
+  .event-card-type { font-size:11px; font-weight:700; color:var(--text); text-transform:uppercase; }
+  .event-card-screen { font-size:10px; font-family:'JetBrains Mono',monospace; padding:2px 7px; border-radius:4px; background:var(--accent-soft); color:var(--accent); }
+  .event-card-time { font-size:10px; font-family:'JetBrains Mono',monospace; color:var(--text-dim); }
+
+  .event-card-body { padding:8px 12px; }
+  .event-payload-block {
+    font:400 11px/1.6 'JetBrains Mono',monospace; color:var(--text-secondary);
+    background:var(--bg); padding:8px 10px; border-radius:var(--radius-sm);
+    white-space:pre-wrap; word-break:break-all; max-height:160px; overflow-y:auto;
+  }
+  .event-response-block { margin-top:6px; padding:6px 10px; border-radius:var(--radius-sm); font:400 11px/1.5 'JetBrains Mono',monospace; }
+  .event-response-block.ok { background:var(--green-soft); color:var(--green); }
+  .event-response-block.err { background:var(--red-soft); color:var(--red); }
+
+  .curl-block { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); margin-bottom:8px; }
+  .curl-header { padding:8px 12px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); }
+  .curl-title { font-size:12px; font-weight:600; }
+  .curl-copy-btn { padding:3px 10px; border:1px solid var(--border); border-radius:4px; background:none; color:var(--text-dim); font:600 10px 'Outfit',sans-serif; cursor:pointer; }
+  .curl-copy-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .curl-code { padding:10px 12px; font:400 11px/1.6 'JetBrains Mono',monospace; color:var(--text-secondary); white-space:pre-wrap; word-break:break-all; user-select:all; }
+
+  .empty-events { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--text-dim); gap:6px; }
+  .empty-events-icon { font-size:36px; opacity:.4; }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width:5px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  /* ─── RESPONSIVE ─── */
+  @media(max-width:1000px) {
+    .builder-layout { grid-template-columns:1fr; }
+    .sim-layout { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ APP HEADER ═══════════ -->
+<div class="app-header" id="appHeader">
+  <div class="app-logo">
+    <div class="app-logo-mark">FS</div>
+    <div>
+      <div class="app-logo-text">FlowSim</div>
+      <div class="app-logo-sub">Screen Flow Simulator</div>
+    </div>
+  </div>
+  <div class="breadcrumb" id="breadcrumb">
+    <a onclick="navigateTo('projects')">Projects</a>
+  </div>
+  <div class="flex gap-8" id="headerActions"></div>
+</div>
+
+<!-- ═══════════ PAGE: PROJECT LIST ═══════════ -->
+<div class="page project-list-page" id="pageProjects">
+  <div class="flex justify-between items-center" style="margin-bottom:24px;">
+    <div>
+      <h1 class="page-title">Your Projects</h1>
+      <p class="page-desc">Create and manage screen flow simulations</p>
+    </div>
+    <button class="btn btn-primary" onclick="showCreateProject()">+ New Project</button>
+  </div>
+  <div id="projectList"></div>
+</div>
+
+<!-- ═══════════ PAGE: FLOW BUILDER ═══════════ -->
+<div class="page hidden" id="pageBuilder">
+  <div class="builder-layout">
+    <!-- SIDEBAR: Screen List -->
+    <div class="builder-sidebar">
+      <div class="builder-sidebar-header">
+        <span class="builder-sidebar-title">Screens</span>
+        <button class="btn btn-sm btn-primary" onclick="addScreen()">+ Add</button>
+      </div>
+      <div class="screen-list" id="screenList"></div>
+      <div style="padding:12px 12px; border-top:1px solid var(--border); display:flex; gap:6px;">
+        <button class="btn btn-success w-full" onclick="startSimulation()" id="btnStartSim" disabled>▶ Simulate</button>
+      </div>
+    </div>
+
+    <!-- MAIN: Editor + Visualization -->
+    <div class="builder-main">
+      <div class="builder-tabs">
+        <button class="builder-tab active" id="tabEditor" onclick="switchBuilderTab('editor')">Screen Editor</button>
+        <button class="builder-tab" id="tabFlow" onclick="switchBuilderTab('flow')">Flow Preview</button>
+        <button class="builder-tab" id="tabConfig" onclick="switchBuilderTab('config')">Webhook Config</button>
+      </div>
+      <div class="builder-content" id="builderEditor"></div>
+      <div class="builder-content hidden" id="builderFlow"></div>
+      <div class="builder-content hidden" id="builderConfig"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ PAGE: SIMULATOR ═══════════ -->
+<div class="page hidden" id="pageSimulator">
+  <div class="sim-layout">
+    <!-- LEFT: Phone -->
+    <div class="sim-phone-panel">
+      <div class="sim-phone">
+        <div class="sim-phone-notch"><div class="sim-phone-notch-inner"></div></div>
+        <div class="sim-phone-header">
+          <span class="sim-phone-back" onclick="simBack()">‹</span>
+          <span class="sim-phone-title" id="simPhoneTitle">Screen</span>
+        </div>
+        <div class="sim-phone-body" id="simPhoneBody"></div>
+        <div class="sim-phone-actions" id="simPhoneActions"></div>
+      </div>
+      <div class="sim-controls-bar">
+        <button class="btn btn-sm" onclick="simFireEdge('rejection')">⚠ Rejection</button>
+        <button class="btn btn-sm" onclick="simFireEdge('app_minimized')">📱 Minimized</button>
+        <button class="btn btn-sm btn-danger" onclick="simFireEdge('app_closed')">✕ App Closed</button>
+        <button class="btn btn-sm" onclick="exitSimulation()">← Back to Builder</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: Events -->
+    <div class="event-panel">
+      <div class="event-panel-header">
+        <span class="event-panel-title">Live Events</span>
+        <button class="btn btn-sm" onclick="clearSimEvents()">Clear</button>
+      </div>
+      <div class="event-config-bar">
+        <span class="label" style="margin-bottom:0">Webhook URL</span>
+        <input class="input" id="simWebhookUrl" style="flex:1;max-width:400px;font-family:'JetBrains Mono',monospace;font-size:12px;" placeholder="https://mas-endpoint.com/api/live-event" />
+        <div style="display:flex;gap:3px;background:var(--bg);border-radius:var(--radius-sm);padding:3px;border:1px solid var(--border);">
+          <button class="btn btn-sm" id="simModeMock" onclick="setSimMode('mock')" style="padding:4px 10px;font-size:11px;background:var(--accent);color:#fff;border-color:var(--accent);">Mock</button>
+          <button class="btn btn-sm" id="simModeLive" onclick="setSimMode('live')" style="padding:4px 10px;font-size:11px;">Live</button>
+        </div>
+      </div>
+      <div class="event-tabs">
+        <button class="event-tab active" id="simTabEvents" onclick="switchSimTab('events')">Events <span id="simEventCount" style="font-size:10px;color:var(--text-dim);margin-left:4px;">0</span></button>
+        <button class="event-tab" id="simTabCurl" onclick="switchSimTab('curl')">cURL</button>
+      </div>
+      <div class="event-list" id="simEventList">
+        <div class="empty-events">
+          <div class="empty-events-icon">📡</div>
+          <div style="font-size:13px;">Click through screens to fire events</div>
+        </div>
+      </div>
+      <div class="event-list hidden" id="simCurlList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ MODAL: Create Project ═══════════ -->
+<div class="modal-overlay hidden" id="modalCreateProject">
+  <div class="modal">
+    <div class="modal-title">Create New Project</div>
+    <div class="editor-field" style="margin-bottom:14px;">
+      <label class="label">Project Name</label>
+      <input class="input" id="newProjectName" placeholder="e.g., mStocks KYC Flow" />
+    </div>
+    <div class="editor-field" style="margin-bottom:14px;">
+      <label class="label">Description (optional)</label>
+      <input class="input" id="newProjectDesc" placeholder="KYC onboarding screen simulation" />
+    </div>
+    <div class="editor-field" style="margin-bottom:20px;">
+      <label class="label">Test Customer Phone</label>
+      <input class="input" id="newProjectPhone" value="+919876543210" />
+    </div>
+    <div class="flex gap-8 justify-between">
+      <button class="btn" onclick="hideCreateProject()">Cancel</button>
+      <button class="btn btn-primary" onclick="createProject()">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ MODAL: Add Screen ═══════════ -->
+<div class="modal-overlay hidden" id="modalAddScreen">
+  <div class="modal">
+    <div class="modal-title" id="addScreenModalTitle">Add Screen</div>
+    <div class="editor-field" style="margin-bottom:14px;">
+      <label class="label">Screen Name</label>
+      <input class="input" id="newScreenName" placeholder="e.g., PAN Card Upload" />
+    </div>
+    <div class="editor-field" style="margin-bottom:14px;">
+      <label class="label">Screen ID (auto-generated)</label>
+      <input class="input" id="newScreenId" placeholder="pan_card_upload" style="font-family:'JetBrains Mono',monospace;font-size:12px;" />
+    </div>
+    <div class="editor-field" style="margin-bottom:14px;">
+      <label class="label">Screen Type</label>
+      <select class="select" id="newScreenType" onchange="toggleBranchInputs()">
+        <option value="normal">Normal (single Next button)</option>
+        <option value="bridge">Bridge (branches into multiple paths)</option>
+      </select>
+    </div>
+    <div id="branchInputs" class="hidden" style="margin-bottom:14px;">
+      <label class="label">Number of Branches</label>
+      <select class="select" id="newBranchCount" onchange="updateBranchNameInputs()" style="margin-bottom:10px;">
+        <option value="2">2 Branches</option>
+        <option value="3">3 Branches</option>
+      </select>
+      <div id="branchNameInputs"></div>
+    </div>
+    <div class="editor-field" style="margin-bottom:14px;" id="parentBranchField" class="hidden">
+      <label class="label">Belongs to Branch (optional)</label>
+      <select class="select" id="newScreenBranch">
+        <option value="">Main Flow (no branch)</option>
+      </select>
+    </div>
+    <div class="flex gap-8 justify-between">
+      <button class="btn" onclick="hideAddScreen()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmAddScreen()">Add Screen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// DATA MODEL
+// ═══════════════════════════════════════════════════════════
+/*
+Project = {
+  id, name, desc, phone, createdAt,
+  webhookUrl: '',
+  screens: [
+    { id, name, type:'normal'|'bridge', image:base64|null, order, branch:''|'branchId',
+      branches: [ { id, name } ] // only for bridge type
+    }
+  ]
+}
+
+Flow logic:
+- Screens in main flow have branch = ''
+- A bridge screen has branches array [{id:'path_a', name:'UPI Verification'}, ...]
+- Screens belonging to a branch have branch = 'path_a'
+- During simulation, when reaching a bridge, user picks a branch
+- All screens in that branch play in order, then simulation ends (no merge-back for now)
+*/
+
+let projects = [];
+let activeProject = null;
+let selectedScreenIdx = -1;
+let simState = { screenIdx:0, events:[], mode:'mock', path:[], branchStack:[] };
+let activeBuilderTab = 'editor';
+let activeSimTab = 'events';
+
+// ═══════════ PERSISTENCE ═══════════
+function saveProjects() {
+  // Save everything except image data > certain size to avoid quota issues
+  try {
+    const toSave = JSON.parse(JSON.stringify(projects));
+    window.localStorage.setItem('flowsim_projects', JSON.stringify(toSave));
+  } catch(e) { console.warn('Storage save failed:', e); }
+}
+function loadProjects() {
+  try {
+    const raw = window.localStorage.getItem('flowsim_projects');
+    if (raw) projects = JSON.parse(raw);
+  } catch(e) { projects = []; }
+}
+
+// ═══════════ NAVIGATION ═══════════
+function navigateTo(page, skipBreadcrumb) {
+  document.getElementById('pageProjects').classList.toggle('hidden', page !== 'projects');
+  document.getElementById('pageBuilder').classList.toggle('hidden', page !== 'builder');
+  document.getElementById('pageSimulator').classList.toggle('hidden', page !== 'simulator');
+  updateBreadcrumb(page);
+  if (page === 'projects') { renderProjectList(); activeProject = null; }
+  if (page === 'builder') { renderBuilder(); }
+}
+
+function updateBreadcrumb(page) {
+  const bc = document.getElementById('breadcrumb');
+  if (page === 'projects') {
+    bc.innerHTML = '<span class="current">Projects</span>';
+  } else if (page === 'builder') {
+    bc.innerHTML = `<a onclick="navigateTo('projects')">Projects</a><span class="sep">›</span><span class="current">${activeProject?.name||'Builder'}</span>`;
+  } else if (page === 'simulator') {
+    bc.innerHTML = `<a onclick="navigateTo('projects')">Projects</a><span class="sep">›</span><a onclick="navigateTo('builder')">${activeProject?.name||'Builder'}</a><span class="sep">›</span><span class="current">Simulate</span>`;
+  }
+}
+
+// ═══════════ PROJECT LIST ═══════════
+function renderProjectList() {
+  const el = document.getElementById('projectList');
+  if (projects.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📂</div><div class="empty-state-text">No projects yet. Create one to get started.</div></div>`;
+    return;
+  }
+  el.innerHTML = projects.map((p, i) => `
+    <div class="project-card" onclick="openProject(${i})">
+      <div class="flex justify-between items-center">
+        <div class="project-card-title">${esc(p.name)}</div>
+        <div class="flex gap-8">
+          <button class="btn btn-sm btn-ghost btn-danger" onclick="event.stopPropagation();deleteProject(${i})">Delete</button>
+        </div>
+      </div>
+      <div class="project-card-meta" style="margin-top:6px;">
+        <span>📱 ${p.screens.length} screens</span>
+        <span>🌿 ${p.screens.filter(s=>s.type==='bridge').length} bridges</span>
+        <span>📅 ${new Date(p.createdAt).toLocaleDateString()}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showCreateProject() { document.getElementById('modalCreateProject').classList.remove('hidden'); document.getElementById('newProjectName').focus(); }
+function hideCreateProject() { document.getElementById('modalCreateProject').classList.add('hidden'); }
+
+function createProject() {
+  const name = document.getElementById('newProjectName').value.trim();
+  if (!name) return alert('Please enter a project name.');
+  const project = {
+    id: 'proj_' + Date.now(),
+    name,
+    desc: document.getElementById('newProjectDesc').value.trim(),
+    phone: document.getElementById('newProjectPhone').value.trim() || '+919876543210',
+    createdAt: new Date().toISOString(),
+    webhookUrl: '',
+    screens: []
+  };
+  projects.push(project);
+  saveProjects();
+  hideCreateProject();
+  document.getElementById('newProjectName').value = '';
+  document.getElementById('newProjectDesc').value = '';
+  activeProject = project;
+  navigateTo('builder');
+}
+
+function openProject(idx) {
+  activeProject = projects[idx];
+  selectedScreenIdx = activeProject.screens.length > 0 ? 0 : -1;
+  navigateTo('builder');
+}
+
+function deleteProject(idx) {
+  if (!confirm('Delete this project? This cannot be undone.')) return;
+  projects.splice(idx, 1);
+  saveProjects();
+  renderProjectList();
+}
+
+// ═══════════ BUILDER ═══════════
+function renderBuilder() {
+  renderScreenList();
+  renderScreenEditor();
+  renderFlowPreview();
+  renderWebhookConfig();
+  document.getElementById('btnStartSim').disabled = !activeProject || activeProject.screens.length < 2;
+}
+
+function renderScreenList() {
+  const el = document.getElementById('screenList');
+  if (!activeProject || activeProject.screens.length === 0) {
+    el.innerHTML = `<div class="empty-state" style="padding:30px 10px;"><div class="empty-state-icon">📱</div><div class="empty-state-text" style="font-size:12px;">Add screens to build your flow</div></div>`;
+    return;
+  }
+  el.innerHTML = activeProject.screens.map((s, i) => {
+    const isActive = i === selectedScreenIdx;
+    const branchLabel = s.branch ? ` <span class="branch-pill">${getBranchName(s.branch)}</span>` : '';
+    const branchPills = s.type === 'bridge' ? `<div class="screen-item-branches">${s.branches.map(b=>`<span class="branch-pill">${esc(b.name)}</span>`).join('')}</div>` : '';
+    return `
+      <div class="screen-item ${isActive?'active':''} ${s.type==='bridge'?'bridge':''}" onclick="selectScreen(${i})">
+        <div class="screen-item-order">#${i+1}</div>
+        <div class="screen-item-header">
+          <span class="screen-item-name">
+            <span class="screen-item-img-indicator ${s.image?'has-img':'no-img'}"></span>
+            ${esc(s.name)}
+          </span>
+          <span class="tag ${s.type==='bridge'?'tag-bridge':'tag-normal'}">${s.type}</span>
+        </div>
+        <div class="screen-item-id">${s.id}${branchLabel}</div>
+        ${branchPills}
+      </div>
+    `;
+  }).join('');
+}
+
+function selectScreen(idx) {
+  selectedScreenIdx = idx;
+  renderScreenList();
+  renderScreenEditor();
+  switchBuilderTab('editor');
+}
+
+function addScreen() {
+  document.getElementById('modalAddScreen').classList.remove('hidden');
+  document.getElementById('newScreenName').value = '';
+  document.getElementById('newScreenId').value = '';
+  document.getElementById('newScreenType').value = 'normal';
+  document.getElementById('addScreenModalTitle').textContent = 'Add Screen';
+  toggleBranchInputs();
+  updateParentBranchOptions();
+  document.getElementById('newScreenName').focus();
+
+  // Auto-generate ID from name
+  document.getElementById('newScreenName').oninput = function() {
+    document.getElementById('newScreenId').value = this.value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  };
+}
+
+function hideAddScreen() { document.getElementById('modalAddScreen').classList.remove('hidden'); document.getElementById('modalAddScreen').classList.add('hidden'); }
+
+function toggleBranchInputs() {
+  const isBridge = document.getElementById('newScreenType').value === 'bridge';
+  document.getElementById('branchInputs').classList.toggle('hidden', !isBridge);
+  if (isBridge) updateBranchNameInputs();
+}
+
+function updateBranchNameInputs() {
+  const count = parseInt(document.getElementById('newBranchCount').value);
+  const el = document.getElementById('branchNameInputs');
+  const labels = ['A', 'B', 'C'];
+  el.innerHTML = Array.from({length:count}, (_, i) => `
+    <div style="margin-bottom:6px;">
+      <label class="label">Branch ${labels[i]} Name</label>
+      <input class="input branch-name-input" placeholder="e.g., UPI Verification" data-idx="${i}" />
+    </div>
+  `).join('');
+}
+
+function updateParentBranchOptions() {
+  const sel = document.getElementById('newScreenBranch');
+  sel.innerHTML = '<option value="">Main Flow (no branch)</option>';
+  if (!activeProject) return;
+  const bridgeScreens = activeProject.screens.filter(s => s.type === 'bridge');
+  bridgeScreens.forEach(bs => {
+    bs.branches.forEach(br => {
+      sel.innerHTML += `<option value="${br.id}">${esc(bs.name)} → ${esc(br.name)}</option>`;
+    });
+  });
+  document.getElementById('parentBranchField').classList.toggle('hidden', bridgeScreens.length === 0);
+}
+
+function confirmAddScreen() {
+  const name = document.getElementById('newScreenName').value.trim();
+  const id = document.getElementById('newScreenId').value.trim();
+  if (!name || !id) return alert('Name and ID are required.');
+  if (activeProject.screens.some(s => s.id === id)) return alert('Screen ID already exists.');
+
+  const type = document.getElementById('newScreenType').value;
+  const branch = document.getElementById('newScreenBranch').value;
+
+  let branches = [];
+  if (type === 'bridge') {
+    const inputs = document.querySelectorAll('.branch-name-input');
+    branches = Array.from(inputs).map((inp, i) => ({
+      id: id + '_path_' + String.fromCharCode(97 + i),
+      name: inp.value.trim() || `Path ${String.fromCharCode(65 + i)}`
+    }));
+  }
+
+  const screen = { id, name, type, image: null, order: activeProject.screens.length, branch, branches };
+  activeProject.screens.push(screen);
+  selectedScreenIdx = activeProject.screens.length - 1;
+  saveProjects();
+  hideAddScreen();
+  renderBuilder();
+}
+
+// ═══════════ SCREEN EDITOR ═══════════
+function renderScreenEditor() {
+  const el = document.getElementById('builderEditor');
+  if (selectedScreenIdx < 0 || !activeProject || !activeProject.screens[selectedScreenIdx]) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-state-icon">👈</div><div class="empty-state-text">Select or add a screen to edit</div></div>`;
+    return;
+  }
+  const s = activeProject.screens[selectedScreenIdx];
+  const branchSection = s.type === 'bridge' ? `
+    <div class="editor-section">
+      <div class="editor-section-title">🌿 Branch Configuration</div>
+      ${s.branches.map((b, i) => `
+        <div class="branch-row">
+          <div class="branch-color" style="background:${['var(--orange)','var(--cyan)','var(--green)'][i]}"></div>
+          <input class="input" value="${esc(b.name)}" onchange="updateBranch(${selectedScreenIdx},${i},this.value)" style="flex:1;" />
+          <span style="font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--text-dim);">${b.id}</span>
+        </div>
+        <div class="branch-screens-list">
+          ${activeProject.screens.filter(sc=>sc.branch===b.id).map(sc=>`
+            <div class="branch-screen-item">
+              <span>${esc(sc.name)}</span>
+              <span style="font-size:10px;color:var(--text-dim);">${sc.id}</span>
+            </div>
+          `).join('') || '<div style="font-size:11px;color:var(--text-dim);padding:4px 0;">No screens in this branch yet</div>'}
+        </div>
+      `).join('')}
+    </div>
+  ` : '';
+
+  el.innerHTML = `
+    <div class="editor-section">
+      <div class="editor-section-title">📱 Screen Details</div>
+      <div class="editor-row">
+        <div class="editor-field">
+          <label class="label">Screen Name</label>
+          <input class="input" value="${esc(s.name)}" onchange="updateScreenField(${selectedScreenIdx},'name',this.value)" />
+        </div>
+        <div class="editor-field" style="max-width:200px;">
+          <label class="label">Screen ID</label>
+          <input class="input" value="${s.id}" style="font-family:'JetBrains Mono',monospace;font-size:12px;" disabled />
+        </div>
+      </div>
+      <div class="editor-row">
+        <div class="editor-field" style="max-width:200px;">
+          <label class="label">Type</label>
+          <div class="tag ${s.type==='bridge'?'tag-bridge':'tag-normal'}" style="padding:6px 14px;font-size:12px;">${s.type.toUpperCase()}</div>
+        </div>
+        ${s.branch ? `<div class="editor-field"><label class="label">Branch</label><div class="branch-pill" style="padding:6px 14px;font-size:12px;">${getBranchName(s.branch)}</div></div>` : ''}
+      </div>
+    </div>
+
+    <div class="editor-section">
+      <div class="editor-section-title">🖼 Screen Image</div>
+      <div class="img-upload-zone ${s.image?'has-image':''}" onclick="document.getElementById('imgInput').click()" id="imgZone">
+        ${s.image ? `<img src="${s.image}" /><button class="img-upload-remove" onclick="event.stopPropagation();removeImage(${selectedScreenIdx})">✕</button>` :
+        `<div class="img-upload-icon">📷</div><div class="img-upload-text">Click to upload screen image</div><div class="img-upload-text" style="font-size:10px;">PNG, JPG — one image per screen</div>`}
+      </div>
+      <input type="file" accept="image/*" class="img-upload-input" id="imgInput" onchange="handleImageUpload(this, ${selectedScreenIdx})" />
+    </div>
+
+    ${branchSection}
+
+    <div class="editor-section">
+      <div class="editor-section-title">⚙ Actions</div>
+      <div class="flex gap-8">
+        <button class="btn btn-sm" onclick="moveScreen(${selectedScreenIdx},-1)" ${selectedScreenIdx===0?'disabled':''}>↑ Move Up</button>
+        <button class="btn btn-sm" onclick="moveScreen(${selectedScreenIdx},1)" ${selectedScreenIdx===activeProject.screens.length-1?'disabled':''}>↓ Move Down</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteScreen(${selectedScreenIdx})">🗑 Delete Screen</button>
+      </div>
+    </div>
+  `;
+}
+
+function updateScreenField(idx, field, value) {
+  activeProject.screens[idx][field] = value;
+  saveProjects();
+  renderScreenList();
+}
+
+function updateBranch(screenIdx, branchIdx, value) {
+  activeProject.screens[screenIdx].branches[branchIdx].name = value;
+  saveProjects();
+  renderScreenList();
+  renderScreenEditor();
+}
+
+function handleImageUpload(input, screenIdx) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    activeProject.screens[screenIdx].image = e.target.result;
+    saveProjects();
+    renderScreenEditor();
+    renderScreenList();
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function removeImage(screenIdx) {
+  activeProject.screens[screenIdx].image = null;
+  saveProjects();
+  renderScreenEditor();
+  renderScreenList();
+}
+
+function moveScreen(idx, dir) {
+  const screens = activeProject.screens;
+  const newIdx = idx + dir;
+  if (newIdx < 0 || newIdx >= screens.length) return;
+  [screens[idx], screens[newIdx]] = [screens[newIdx], screens[idx]];
+  selectedScreenIdx = newIdx;
+  saveProjects();
+  renderBuilder();
+}
+
+function deleteScreen(idx) {
+  if (!confirm(`Delete "${activeProject.screens[idx].name}"?`)) return;
+  const screenId = activeProject.screens[idx].id;
+  // Also remove branch children if bridge
+  if (activeProject.screens[idx].type === 'bridge') {
+    const branchIds = activeProject.screens[idx].branches.map(b=>b.id);
+    activeProject.screens = activeProject.screens.filter(s => !branchIds.includes(s.branch));
+  }
+  activeProject.screens = activeProject.screens.filter((_,i)=>i!==idx);
+  selectedScreenIdx = Math.min(selectedScreenIdx, activeProject.screens.length - 1);
+  saveProjects();
+  renderBuilder();
+}
+
+// ═══════════ FLOW PREVIEW ═══════════
+function renderFlowPreview() {
+  const el = document.getElementById('builderFlow');
+  if (!activeProject || activeProject.screens.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-state-text">Add screens to see the flow</div></div>';
+    return;
+  }
+
+  const mainFlow = activeProject.screens.filter(s => !s.branch);
+  let html = '<div class="flow-viz"><div style="display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;">';
+
+  mainFlow.forEach((s, i) => {
+    html += `<div class="flow-node ${s.type==='bridge'?'bridge-node':''}">${esc(s.name)}</div>`;
+    if (s.type === 'bridge') {
+      html += `<div class="flow-branch-container">`;
+      s.branches.forEach(br => {
+        const branchScreens = activeProject.screens.filter(sc => sc.branch === br.id);
+        html += `<div class="flow-branch-row"><span class="flow-branch-label">${esc(br.name)}:</span>`;
+        if (branchScreens.length === 0) {
+          html += `<span style="font-size:11px;color:var(--text-dim);font-style:italic;">no screens</span>`;
+        } else {
+          branchScreens.forEach((bs, bi) => {
+            html += `<div class="flow-node">${esc(bs.name)}</div>`;
+            if (bi < branchScreens.length - 1) html += `<span class="flow-arrow">→</span>`;
+          });
+        }
+        html += `</div>`;
+      });
+      html += `</div>`;
+    }
+    if (i < mainFlow.length - 1 && mainFlow[i].type !== 'bridge') {
+      html += `<span class="flow-arrow">→</span>`;
+    }
+  });
+
+  html += '</div></div>';
+
+  // Screen count summary
+  const bridges = activeProject.screens.filter(s=>s.type==='bridge');
+  const withImages = activeProject.screens.filter(s=>s.image);
+  html += `<div style="margin-top:16px;display:flex;gap:20px;font-size:12px;color:var(--text-secondary);">
+    <span>📱 ${activeProject.screens.length} total screens</span>
+    <span>🌿 ${bridges.length} bridge${bridges.length!==1?'s':''}</span>
+    <span>🖼 ${withImages.length}/${activeProject.screens.length} images uploaded</span>
+  </div>`;
+
+  el.innerHTML = html;
+}
+
+// ═══════════ WEBHOOK CONFIG ═══════════
+function renderWebhookConfig() {
+  const el = document.getElementById('builderConfig');
+  el.innerHTML = `
+    <div class="editor-section">
+      <div class="editor-section-title">🔗 Webhook Configuration</div>
+      <div class="editor-field" style="margin-bottom:14px;">
+        <label class="label">Webhook Endpoint URL</label>
+        <input class="input" id="cfgWebhookUrl" value="${esc(activeProject?.webhookUrl||'')}"
+          placeholder="https://mas-staging.internal.com/api/live-events"
+          style="font-family:'JetBrains Mono',monospace;font-size:12px;"
+          onchange="activeProject.webhookUrl=this.value;saveProjects();" />
+      </div>
+      <div class="editor-field" style="margin-bottom:14px;">
+        <label class="label">Test Customer Phone</label>
+        <input class="input" value="${esc(activeProject?.phone||'+919876543210')}"
+          onchange="activeProject.phone=this.value;saveProjects();" />
+      </div>
+      <p style="font-size:12px;color:var(--text-dim);line-height:1.6;">
+        In <strong>Mock mode</strong>, events are simulated locally. In <strong>Live mode</strong>, every screen click sends a real HTTP POST to the webhook URL above.
+        The MAS team's endpoint will receive the same payload format as Mirae's production API.
+      </p>
+    </div>
+    <div class="editor-section">
+      <div class="editor-section-title">📋 API Contract</div>
+      <div class="event-payload-block" style="max-height:none;">${JSON.stringify({
+        method: 'POST',
+        content_type: 'application/json',
+        payload: {
+          event_type: 'screen_change | help_me_button | rejection | app_minimized | app_closed',
+          session_id: 'string',
+          customer_id: 'string',
+          customer_phone: 'string',
+          screen_id: 'string',
+          screen_name: 'string',
+          screen_index: 'number',
+          total_screens: 'number',
+          timestamp: 'ISO 8601',
+          from: 'string (previous screen_id)',
+          to: 'string (new screen_id)',
+          branch: 'string|null (branch_id if in a branch)',
+          kyc_completed: 'boolean (true on final screen)'
+        },
+        valid_screen_ids: activeProject ? activeProject.screens.map(s=>s.id) : []
+      }, null, 2)}</div>
+    </div>
+  `;
+}
+
+// ═══════════ BUILDER TABS ═══════════
+function switchBuilderTab(tab) {
+  activeBuilderTab = tab;
+  ['editor','flow','config'].forEach(t => {
+    document.getElementById('builder' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
+    document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('active', t === tab);
+  });
+  if (tab === 'flow') renderFlowPreview();
+  if (tab === 'config') renderWebhookConfig();
+}
+
+// ═══════════════════════════════════════════════════════════
+// SIMULATOR
+// ═══════════════════════════════════════════════════════════
+function startSimulation() {
+  if (!activeProject || activeProject.screens.length < 2) return;
+  simState = {
+    screenIdx: 0,
+    events: [],
+    mode: 'mock',
+    sessionId: 'ses_' + Math.random().toString(36).substr(2, 8),
+    path: [0], // indices into activeProject.screens
+    activeBranch: null
+  };
+  const wh = activeProject.webhookUrl || '';
+  document.getElementById('simWebhookUrl').value = wh;
+  navigateTo('simulator');
+  renderSim();
+}
+
+function exitSimulation() { navigateTo('builder'); }
+
+function getSimScreen() {
+  return activeProject.screens[simState.path[simState.path.length - 1]];
+}
+
+function getMainFlowScreens() {
+  return activeProject.screens.map((s,i) => ({...s, _idx:i})).filter(s => !s.branch);
+}
+
+function getBranchScreens(branchId) {
+  return activeProject.screens.map((s,i) => ({...s, _idx:i})).filter(s => s.branch === branchId);
+}
+
+function renderSim() {
+  const s = getSimScreen();
+  if (!s) return;
+
+  // Phone title
+  document.getElementById('simPhoneTitle').textContent = s.name;
+
+  // Phone body
+  const body = document.getElementById('simPhoneBody');
+  if (s.image) {
+    body.innerHTML = `<img src="${s.image}" />`;
+  } else {
+    body.innerHTML = `<div class="sim-no-image"><div class="sim-no-image-icon">📱</div><div>${esc(s.name)}</div><div style="font-size:11px;margin-top:4px;">No image uploaded</div></div>`;
+  }
+
+  // Phone actions
+  const actions = document.getElementById('simPhoneActions');
+  const currentAbsIdx = simState.path[simState.path.length - 1];
+
+  if (s.type === 'bridge') {
+    // Show branch buttons
+    actions.innerHTML = s.branches.map(br =>
+      `<button class="sim-action-btn bridge-opt" onclick="simPickBranch('${br.id}')">${esc(br.name)}</button>`
+    ).join('') + `<button class="sim-action-btn help" onclick="simHelp()">🆘 Help Me</button>`;
+  } else {
+    // Find what's next
+    let nextIdx = findNextScreen(currentAbsIdx);
+    const isLast = nextIdx === null;
+
+    if (isLast) {
+      actions.innerHTML = `<button class="sim-action-btn complete" disabled>✅ Flow Complete</button><button class="sim-action-btn help" onclick="simHelp()">🆘 Help Me</button>`;
+    } else {
+      const nextScreen = activeProject.screens[nextIdx];
+      actions.innerHTML = `<button class="sim-action-btn next" onclick="simGoTo(${nextIdx})">Next → ${esc(nextScreen.name)}</button><button class="sim-action-btn help" onclick="simHelp()">🆘 Help Me</button>`;
+    }
+  }
+
+  renderSimCurls();
+}
+
+function findNextScreen(currentAbsIdx) {
+  const current = activeProject.screens[currentAbsIdx];
+  const all = activeProject.screens;
+
+  if (current.branch) {
+    // We're inside a branch — find next screen in same branch
+    const branchScreens = all.map((s,i) => ({...s, _idx:i})).filter(s => s.branch === current.branch);
+    const posInBranch = branchScreens.findIndex(s => s._idx === currentAbsIdx);
+    if (posInBranch < branchScreens.length - 1) {
+      return branchScreens[posInBranch + 1]._idx;
+    }
+    // End of branch — find next main flow screen after the bridge
+    const bridgeScreen = all.find(s => s.type === 'bridge' && s.branches.some(b => b.id === current.branch));
+    if (bridgeScreen) {
+      const mainFlow = all.map((s,i) => ({...s, _idx:i})).filter(s => !s.branch);
+      const bridgePos = mainFlow.findIndex(s => s._idx === all.indexOf(bridgeScreen));
+      if (bridgePos < mainFlow.length - 1) {
+        return mainFlow[bridgePos + 1]._idx;
+      }
+    }
+    return null; // end
+  } else {
+    // Main flow — find next main flow screen
+    const mainFlow = all.map((s,i) => ({...s, _idx:i})).filter(s => !s.branch);
+    const posInMain = mainFlow.findIndex(s => s._idx === currentAbsIdx);
+    if (posInMain < mainFlow.length - 1) {
+      return mainFlow[posInMain + 1]._idx;
+    }
+    return null;
+  }
+}
+
+function simGoTo(absIdx) {
+  const prevScreen = getSimScreen();
+  simState.path.push(absIdx);
+  const newScreen = getSimScreen();
+
+  simFireEvent('screen_change', {
+    from: prevScreen.id,
+    to: newScreen.id,
+    branch: newScreen.branch || null,
+    kyc_completed: findNextScreen(absIdx) === null && newScreen.type !== 'bridge'
+  });
+  renderSim();
+}
+
+function simPickBranch(branchId) {
+  const branchScreens = getBranchScreens(branchId);
+  if (branchScreens.length === 0) {
+    alert('No screens defined for this branch yet. Add screens in the Flow Builder.');
+    return;
+  }
+  simState.activeBranch = branchId;
+  simGoTo(branchScreens[0]._idx);
+}
+
+function simBack() {
+  if (simState.path.length <= 1) return;
+  const prevScreen = getSimScreen();
+  simState.path.pop();
+  const newScreen = getSimScreen();
+  simFireEvent('screen_change', { from: prevScreen.id, to: newScreen.id, direction: 'back' });
+  renderSim();
+}
+
+function simHelp() {
+  const s = getSimScreen();
+  simFireEvent('help_me_button', {
+    screen_id: s.id,
+    screen_name: s.name,
+    stuck_reason: 'customer_requested_help'
+  });
+}
+
+function simFireEdge(type) {
+  simFireEvent(type, {});
+}
+
+// ═══════════ EVENT FIRING ═══════════
+function simFireEvent(eventType, extra = {}) {
+  const s = getSimScreen();
+  const now = new Date();
+  const payload = {
+    event_type: eventType,
+    session_id: simState.sessionId,
+    customer_id: activeProject.id,
+    customer_phone: activeProject.phone,
+    project_name: activeProject.name,
+    screen_id: s.id,
+    screen_name: s.name,
+    screen_index: activeProject.screens.indexOf(s),
+    total_screens: activeProject.screens.length,
+    timestamp: now.toISOString(),
+    ...extra
+  };
+
+  const endpoint = document.getElementById('simWebhookUrl').value;
+  const event = { id: simState.events.length + 1, type: eventType, payload, timestamp: now, status: 'sending', response: null };
+  simState.events.unshift(event);
+  document.getElementById('simEventCount').textContent = simState.events.length;
+
+  if (simState.mode === 'mock') {
+    setTimeout(() => {
+      event.status = 'ok';
+      event.response = { success:true, message:`Received: ${eventType}`, active_tile:s.id, prompt_updated:true };
+      renderSimEvents();
+    }, 120 + Math.random() * 150);
+  } else if (endpoint) {
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(async r => {
+      event.status = r.ok ? 'ok' : 'err';
+      try { event.response = await r.json(); } catch(e) { event.response = { status: r.status }; }
+      renderSimEvents();
+    }).catch(err => {
+      event.status = 'err';
+      event.response = { error: err.message };
+      renderSimEvents();
+    });
+  } else {
+    event.status = 'err';
+    event.response = { error: 'No webhook URL configured' };
+  }
+
+  renderSimEvents();
+  renderSimCurls();
+}
+
+function renderSimEvents() {
+  if (activeSimTab !== 'events') return;
+  const el = document.getElementById('simEventList');
+  if (simState.events.length === 0) {
+    el.innerHTML = `<div class="empty-events"><div class="empty-events-icon">📡</div><div style="font-size:13px;">Click through screens to fire events</div></div>`;
+    return;
+  }
+  el.innerHTML = simState.events.map(e => {
+    const t = e.timestamp.toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const ms = String(e.timestamp.getMilliseconds()).padStart(3,'0');
+    let resp = '';
+    if (e.response) {
+      resp = `<div class="event-response-block ${e.status==='ok'?'ok':'err'}">${e.status==='ok'?'✓':'✕'} ${JSON.stringify(e.response,null,2)}</div>`;
+    } else if (e.status==='sending') {
+      resp = `<div class="event-response-block" style="background:var(--accent-soft);color:var(--accent);">⏳ Sending...</div>`;
+    }
+    return `<div class="event-card">
+      <div class="event-card-head">
+        <div class="event-card-head-left">
+          <div class="event-dot ${e.status==='ok'?'ok':e.status==='err'?'err':'pending'}"></div>
+          <span class="event-card-type">${e.type.replace(/_/g,' ')}</span>
+          <span class="event-card-screen">${e.payload.screen_id}</span>
+        </div>
+        <span class="event-card-time">${t}.${ms}</span>
+      </div>
+      <div class="event-card-body">
+        <div class="event-payload-block">${JSON.stringify(e.payload,null,2)}</div>
+        ${resp}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderSimCurls() {
+  const el = document.getElementById('simCurlList');
+  const s = getSimScreen();
+  if (!s) return;
+  const endpoint = document.getElementById('simWebhookUrl').value || 'YOUR_ENDPOINT_URL';
+
+  const commands = [
+    { title: `Screen Change → ${s.name}`, payload: { event_type:'screen_change', session_id:simState.sessionId, customer_id:activeProject.id, customer_phone:activeProject.phone, screen_id:s.id, screen_name:s.name, timestamp:new Date().toISOString() }},
+    { title: 'Help Me Button', payload: { event_type:'help_me_button', session_id:simState.sessionId, customer_id:activeProject.id, customer_phone:activeProject.phone, screen_id:s.id, screen_name:s.name, stuck_reason:'customer_requested_help', timestamp:new Date().toISOString() }},
+    { title: 'App Closed', payload: { event_type:'app_closed', session_id:simState.sessionId, customer_id:activeProject.id, customer_phone:activeProject.phone, screen_id:s.id, timestamp:new Date().toISOString() }},
+  ];
+
+  el.innerHTML = commands.map((c,i) => {
+    const curl = `curl -X POST "${endpoint}" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(c.payload)}'`;
+    return `<div class="curl-block">
+      <div class="curl-header">
+        <span class="curl-title">${c.title}</span>
+        <button class="curl-copy-btn" onclick="navigator.clipboard.writeText(\`${curl.replace(/`/g,'\\`')}\`).then(()=>{this.textContent='✓ Copied';setTimeout(()=>this.textContent='Copy',1200);})">Copy</button>
+      </div>
+      <div class="curl-code">${curl}</div>
+    </div>`;
+  }).join('');
+}
+
+function switchSimTab(tab) {
+  activeSimTab = tab;
+  document.getElementById('simTabEvents').classList.toggle('active', tab==='events');
+  document.getElementById('simTabCurl').classList.toggle('active', tab==='curl');
+  document.getElementById('simEventList').classList.toggle('hidden', tab!=='events');
+  document.getElementById('simCurlList').classList.toggle('hidden', tab!=='curl');
+  if (tab==='events') renderSimEvents();
+  if (tab==='curl') renderSimCurls();
+}
+
+function setSimMode(m) {
+  simState.mode = m;
+  document.getElementById('simModeMock').style.cssText = m==='mock' ? 'padding:4px 10px;font-size:11px;background:var(--accent);color:#fff;border-color:var(--accent);' : 'padding:4px 10px;font-size:11px;';
+  document.getElementById('simModeLive').style.cssText = m==='live' ? 'padding:4px 10px;font-size:11px;background:var(--accent);color:#fff;border-color:var(--accent);' : 'padding:4px 10px;font-size:11px;';
+}
+
+function clearSimEvents() {
+  simState.events = [];
+  document.getElementById('simEventCount').textContent = '0';
+  renderSimEvents();
+}
+
+// ═══════════ HELPERS ═══════════
+function esc(str) { const d=document.createElement('div'); d.textContent=str||''; return d.innerHTML; }
+
+function getBranchName(branchId) {
+  if (!activeProject) return branchId;
+  for (const s of activeProject.screens) {
+    if (s.branches) {
+      const b = s.branches.find(br => br.id === branchId);
+      if (b) return b.name;
+    }
+  }
+  return branchId;
+}
+
+// ═══════════ INIT ═══════════
+loadProjects();
+navigateTo('projects');
+</script>
+</body>
+</html>
